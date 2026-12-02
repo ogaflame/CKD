@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eGFR・eCCr計算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#E9E4EF; --card:#FFFFFF; --inset:#F4F0F8; --outline:#CAC4D0; --outline-strong:#79747E;
+  --text:#1D1B20; --text-sub:#49454F;
+  --primary:#6750A4; --on-primary:#FFFFFF; --primary-tonal:#E8DEF8; --on-primary-tonal:#1D192B;
+  --shadow:0 1px 2px rgba(0,0,0,.18),0 2px 8px rgba(60,40,100,.12);
+  --warn-bg:#FFF1D6; --warn-text:#5B3B00;
+}
+[data-theme="dark"]{
+  --page:#141218; --card:#211F26; --inset:#2B2930; --outline:#49454F; --outline-strong:#938F99;
+  --text:#E6E0E9; --text-sub:#CAC4D0;
+  --primary:#D0BCFF; --on-primary:#381E72; --primary-tonal:#4A4458; --on-primary-tonal:#E8DEF8;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 2px 10px rgba(0,0,0,.4);
+  --warn-bg:#4A3A12; --warn-text:#FFDEA6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Meiryo",sans-serif;line-height:1.6;transition:background .2s,color .2s}
+.num{font-family:"Nunito","Zen Maru Gothic",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+h1{font-size:1.35rem;margin:0;font-weight:700;min-width:0}
+@media(max-width:430px){.seg button,.seg label{padding:8px 14px}h1{font-size:1.2rem}}
+h1 small{display:block;font-size:.78rem;font-weight:400;color:var(--text-sub)}
+.seg{display:inline-flex;border:1px solid var(--outline-strong);border-radius:999px;overflow:hidden}
+.seg button,.seg label{font:inherit;font-size:.9rem;padding:8px 18px;white-space:nowrap;flex-shrink:0;border:0;background:transparent;color:var(--text);cursor:pointer;display:block}
+.seg button+button,.seg label+label{border-left:1px solid var(--outline-strong)}
+.seg .on{background:var(--primary);color:var(--on-primary);font-weight:700}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:focus-within,.seg button:focus-visible{outline:3px solid var(--primary);outline-offset:-3px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:24px;box-shadow:var(--shadow);padding:20px}
+.card h2{font-size:1rem;margin:0 0 14px;font-weight:700}
+.field{margin-bottom:14px}
+.field>span{display:block;font-size:.82rem;color:var(--text-sub);margin-bottom:4px}
+.input{display:flex;align-items:center;background:var(--inset);border:1.5px solid var(--outline);border-radius:14px;padding:0 14px;transition:border-color .15s}
+.input:focus-within{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-tonal)}
+.input input{flex:1;min-width:0;width:100%;border:0;background:transparent;color:var(--text);font:inherit;font-family:"Nunito",sans-serif;font-weight:600;font-size:1.15rem;padding:11px 0;outline:none}
+.input em{font-style:normal;color:var(--text-sub);font-size:.85rem;margin-left:8px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.row2>*{min-width:0}
+.actions{display:flex;gap:10px;margin-top:6px}
+.btn{font:inherit;border:1px solid var(--outline-strong);background:transparent;color:var(--primary);border-radius:999px;padding:8px 20px;cursor:pointer}
+.btn:hover{background:var(--primary-tonal)}
+.warn{background:var(--warn-bg);color:var(--warn-text);border-radius:14px;padding:10px 14px;font-size:.85rem;margin-top:12px}
+.warn:empty{display:none}
+.chart-wrap{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:560px){.chart-wrap{grid-template-columns:1fr;justify-items:center}}
+svg{width:100%;max-width:300px;height:auto;display:block}
+.seg-path{transition:opacity .25s}
+.legend{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:4px}
+.legend li{display:grid;grid-template-columns:14px 3.2em 1fr;gap:8px;align-items:center;padding:6px 10px;border-radius:12px;font-size:.84rem}
+.legend li.active{background:var(--primary-tonal);color:var(--on-primary-tonal);font-weight:700}
+.legend i{width:14px;height:14px;border-radius:50%;display:block}
+.legend b{font-family:"Nunito",sans-serif}
+.legend small{display:block;font-weight:400;font-size:.76rem;opacity:.85}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+@media(max-width:480px){.stats{grid-template-columns:1fr}}
+.stat{background:var(--inset);border-radius:16px;padding:12px 14px}
+.stat.main{background:var(--primary);color:var(--on-primary)}
+.stat.main .lab,.stat.main .unit{color:var(--on-primary);opacity:.9}
+.stat .lab{font-size:.78rem;color:var(--text-sub);line-height:1.35}
+.stat .val{font-size:1.7rem;font-weight:800;line-height:1.3}
+.stat .unit{font-size:.74rem;color:var(--text-sub)}
+.sub{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:.84rem;color:var(--text-sub)}
+.notes{font-size:.8rem;color:var(--text-sub);margin-top:16px;padding-left:1.2em}
+.notes li{margin-bottom:4px}
+.formula{margin-top:16px}
+.formula summary{cursor:pointer;font-weight:700;font-size:1rem;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:44px;border-radius:12px}
+.formula summary::-webkit-details-marker{display:none}
+.formula summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--text-sub);border-bottom:2px solid var(--text-sub);transform:rotate(45deg);transition:transform .2s;margin:0 6px 4px 0}
+.formula details[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.formula summary:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+@media(max-width:820px){.fgrid{grid-template-columns:1fr}}
+.frow{background:var(--inset);border-radius:16px;padding:12px 14px}
+.frow b{display:block;font-size:.84rem;margin-bottom:2px}
+.frow b small{font-weight:400;color:var(--text-sub);margin-left:4px}
+.frow .eq{font-family:"Nunito","Zen Maru Gothic",sans-serif;font-weight:600;font-size:.95rem;line-height:1.7;overflow-wrap:anywhere}
+.frow .sex{display:block;font-size:.8rem;color:var(--text-sub);font-family:"Zen Maru Gothic",sans-serif;font-weight:400}
+.fnote{font-size:.78rem;color:var(--text-sub);margin:10px 2px 0}
+footer{margin-top:20px;font-size:.76rem;color:var(--text-sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>eGFR・eCCr計算<small>血清クレアチニンから推算（成人用）</small></h1>
+  <div class="seg" id="themeSeg" role="group" aria-label="テーマ">
+    <button type="button" data-t="light">ライト</button>
+    <button type="button" data-t="dark">ダーク</button>
+  </div>
+</header>
+
+<div class="grid">
+  <section class="card" aria-labelledby="h-in">
+    <h2 id="h-in">患者情報</h2>
+    <div class="row2">
+      <label class="field"><span>身長</span><div class="input"><input id="h" type="text" inputmode="decimal" autocomplete="off"><em>cm</em></div></label>
+      <label class="field"><span>体重</span><div class="input"><input id="w" type="text" inputmode="decimal" autocomplete="off"><em>kg</em></div></label>
+      <label class="field"><span>年齢</span><div class="input"><input id="a" type="text" inputmode="decimal" autocomplete="off"><em>歳</em></div></label>
+      <div class="field"><span>性別</span>
+        <div class="seg" id="sexSeg">
+          <label class="on"><input type="radio" name="sex" value="M" checked>男性</label>
+          <label><input type="radio" name="sex" value="F">女性</label>
+        </div>
+      </div>
+    </div>
+    <label class="field"><span>血清クレアチニン (S-Cr)</span><div class="input"><input id="c" type="text" inputmode="decimal" autocomplete="off"><em>mg/dL</em></div></label>
+    <div class="actions"><button type="button" class="btn" id="reset">クリア</button></div>
+    <div class="warn" id="warn" role="status"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-out">
+    <h2 id="h-out">GFR区分（標準化eGFRcrで判定）</h2>
+    <div class="chart-wrap">
+      <svg id="pie" viewBox="0 0 280 280" role="img" aria-label="GFR区分の円グラフ"></svg>
+      <ul class="legend" id="legend"></ul>
+    </div>
+    <div class="stats">
+      <div class="stat main"><div class="lab">eGFRcr（標準化eGFR）</div><div class="val num" id="o-egfr">—</div><div class="unit">mL/min/1.73m²</div></div>
+      <div class="stat"><div class="lab">体表面積未補正eGFRcr（個別化eGFR）</div><div class="val num" id="o-egfri">—</div><div class="unit">mL/min</div></div>
+      <div class="stat"><div class="lab">eCCr（個別化eCCr・CG式）</div><div class="val num" id="o-ccr">—</div><div class="unit">mL/min</div></div>
+      <div class="stat"><div class="lab">体表面積補正eCCr（標準化eCCr）</div><div class="val num" id="o-ccrs">—</div><div class="unit">mL/min/1.73m²</div></div>
+    </div>
+    <div class="sub num"><span>体表面積（Du Bois）: <b id="o-bsa">—</b> m²</span><span>理想体重: <b id="o-ibw">—</b> kg</span></div>
+    <ul class="notes">
+      <li>円は12時の位置が0と120で、時計回りに0→120の等間隔目盛りです（1あたり3°）。色の幅は標準化eGFRの範囲に比例します（120以上はG1に含みます）。悪化は反時計回りに進みます。</li>
+      <li>区分はGFRのみによる分類です（CKDの重症度にはアルブミン尿区分も必要です）。</li>
+      <li>薬剤の投与量設定では、体格を考慮した個別化eGFR・eCCrを用いることが多く、標準体格から外れる患者では標準化値との差に注意してください。</li>
+      <li>筋肉量が少ない患者ではeGFRが高めに、肥満患者ではeCCrが高めに推算されます。肥満の場合は理想体重の入力も検討してください。</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card formula" aria-label="計算式">
+  <details id="formula">
+    <summary>計算式を見る</summary>
+    <div class="fgrid">
+      <div class="frow"><b>標準化eGFRcr<small>mL/min/1.73m²</small></b>
+        <div class="eq">194 × Cr<sup>−1.094</sup> × 年齢<sup>−0.287</sup></div>
+        <span class="sex">女性は × 0.739（日本人のGFR推算式）</span></div>
+      <div class="frow"><b>個別化eGFR（体表面積未補正）<small>mL/min</small></b>
+        <div class="eq">標準化eGFR × BSA ÷ 1.73</div>
+        <span class="sex">女性は女性係数を掛けた標準化eGFRを使用</span></div>
+      <div class="frow"><b>eCCr（個別化・CG式）<small>mL/min</small></b>
+        <div class="eq">(140 − 年齢) × 体重 ÷ (72 × Cr)</div>
+        <span class="sex">女性は × 0.85</span></div>
+      <div class="frow"><b>標準化eCCr（体表面積補正）<small>mL/min/1.73m²</small></b>
+        <div class="eq">個別化eCCr × 1.73 ÷ BSA</div></div>
+      <div class="frow"><b>体表面積 BSA（Du Bois）<small>m²</small></b>
+        <div class="eq">体重<sup>0.425</sup> × 身長<sup>0.725</sup> × 0.007184</div></div>
+      <div class="frow"><b>理想体重<small>kg</small></b>
+        <div class="eq">50 + 2.3 × (身長 − 152.4) ÷ 2.54</div>
+        <span class="sex">女性は基礎値が 50 ではなく 45</span></div>
+    </div>
+    <p class="fnote">単位：Cr は mg/dL、年齢は歳、体重は kg、身長は cm。GFR区分は標準化eGFRで判定します。</p>
+  </details>
+</section>
+
+<footer>計算式は日本腎臓病薬物療法学会「eGFR・eCCrの計算」ページ（https://www.jsnp.org/egfr/）に準拠。文字盤の構成は Parmar MS, BMJ 2002;325:85-90 の Figure 1（Continuum of renal disease）を参考にしています。参考用の計算ツールであり、最終的な判断は臨床状況に応じて行ってください。</footer>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+
+  /* ---------- theme (shared key across tools) ---------- */
+  var KEY='standford_theme';
+  function setTheme(t){
+    document.documentElement.setAttribute('data-theme',t);
+    document.querySelectorAll('#themeSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
+    try{localStorage.setItem(KEY,t)}catch(e){}
+  }
+  var saved=null; try{saved=localStorage.getItem(KEY)}catch(e){}
+  setTheme(saved==='dark'||saved==='light'?saved:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  document.querySelectorAll('#themeSeg button').forEach(function(b){b.addEventListener('click',function(){setTheme(b.dataset.t)})});
+
+  /* ---------- GFR categories ---------- */
+  var CATS=[
+    {k:'G1', range:'90以上',  desc:'正常または高値',           color:'#2E9E5B', ink:'#fff'},
+    {k:'G2', range:'60〜89',  desc:'正常または軽度低下',       color:'#8CC63F', ink:'#1B2A0A'},
+    {k:'G3a',range:'45〜59',  desc:'軽度〜中等度低下',         color:'#F2C53D', ink:'#3A2C00'},
+    {k:'G3b',range:'30〜44',  desc:'中等度〜高度低下',         color:'#F29A3D', ink:'#3A2000'},
+    {k:'G4', range:'15〜29',  desc:'高度低下',                 color:'#E8603C', ink:'#fff'},
+    {k:'G5', range:'15未満',  desc:'高度低下（末期腎不全）',   color:'#C62F3E', ink:'#fff'}
+  ];
+  function catIndex(v){return v>=90?0:v>=60?1:v>=45?2:v>=30?3:v>=15?4:5}
+
+  /* ---------- donut (after Parmar, BMJ 2002 Fig.1 layout) ---------- */
+  // 12 o'clock = 0 / 120, GFR rises clockwise at 3 deg per unit; decline runs anticlockwise
+  var NS='http://www.w3.org/2000/svg', CX=140, CY=140, DEG=3;
+  function pol(r,deg){var a=(deg-90)*Math.PI/180;return [CX+r*Math.cos(a),CY+r*Math.sin(a)]}
+  function arc(r0,r1,a0,a1){
+    var p1=pol(r1,a0),p2=pol(r1,a1),p3=pol(r0,a1),p4=pol(r0,a0), large=(a1-a0)>180?1:0;
+    return 'M'+p1+' A'+r1+' '+r1+' 0 '+large+' 1 '+p2+' L'+p3+' A'+r0+' '+r0+' 0 '+large+' 0 '+p4+' Z';
+  }
+  function el(name,attrs){
+    var e=document.createElementNS(NS,name);
+    for(var k in attrs)e.setAttribute(k,attrs[k]);
+    pie.appendChild(e); return e;
+  }
+  var pie=$('pie'), segs=[], labels=[];
+  var RANGE=[[90,120],[60,90],[45,60],[30,45],[15,30],[0,15]];
+
+  CATS.forEach(function(c,i){
+    var p=el('path',{'class':'seg-path',fill:c.color,stroke:c.color,'stroke-width':'6','stroke-linejoin':'round'});
+    p.dataset.a0=RANGE[i][0]*DEG+2.5; p.dataset.a1=RANGE[i][1]*DEG-2.5;
+    segs.push(p);
+  });
+  CATS.forEach(function(c,i){
+    var m=pol(88,(RANGE[i][0]+RANGE[i][1])/2*DEG);
+    var t=el('text',{x:m[0],y:m[1],'text-anchor':'middle','dominant-baseline':'central','font-weight':'800','font-size':'14','font-family':'Nunito,sans-serif',fill:c.ink});
+    t.textContent=c.k; labels.push(t);
+  });
+  // GFR scale values outside the ring
+  [[352,'120'],[8,'0'],[45,'15'],[90,'30'],[135,'45'],[180,'60'],[270,'90']].forEach(function(b){
+    var m=pol(125,b[0]);
+    var t=el('text',{x:m[0],y:m[1],'text-anchor':'middle','dominant-baseline':'central','font-size':'11','font-weight':'700','font-family':'Nunito,sans-serif',style:'fill:var(--text-sub)'});
+    t.textContent=b[1];
+  });
+  var cVal=el('text',{x:CX,y:CY-8,'text-anchor':'middle','font-size':'30','font-weight':'800','font-family':'Nunito,sans-serif',style:'fill:var(--text)'});
+  var cUnit=el('text',{x:CX,y:CY+10,'text-anchor':'middle','font-size':'8.5',opacity:.7,style:'fill:var(--text)'}); cUnit.textContent='mL/min/1.73m²';
+  var cCat=el('text',{x:CX,y:CY+30,'text-anchor':'middle','font-size':'15','font-weight':'800','font-family':'Nunito,sans-serif',style:'fill:var(--text)'});
+
+  function drawPie(active){
+    segs.forEach(function(p,i){
+      var on=active===i, r1=(on?111:102)-3, r0=70+3;
+      p.setAttribute('d',arc(r0,r1,+p.dataset.a0,+p.dataset.a1));
+      p.style.opacity=active<0?.85:(on?1:.28);
+      labels[i].style.opacity=active<0?1:(on?1:.45);
+    });
+  }
+
+  /* ---------- legend ---------- */
+  var legend=$('legend');
+  CATS.forEach(function(c){
+    var li=document.createElement('li');
+    li.innerHTML='<i style="background:'+c.color+'"></i><b>'+c.k+'</b><span>'+c.range+'<small>'+c.desc+'</small></span>';
+    legend.appendChild(li);
+  });
+
+  /* ---------- calc (same formulas as JSNP egfr_ccr.js, Cr only) ---------- */
+  function calc(h,w,a,cr,female){
+    var bsa=Math.pow(w,0.425)*Math.pow(h,0.725)*0.007184;
+    var ibw=(female?45:50)+2.3*(h-152.4)/2.54;
+    var std=194*Math.pow(cr,-1.094)*Math.pow(a,-0.287)*(female?0.739:1);
+    var ind=std*bsa/1.73;
+    var ccr=(140-a)*w/(72*cr)*(female?0.85:1);
+    var ccrs=ccr*1.73/bsa;
+    return {bsa:bsa,ibw:ibw,std:std,ind:ind,ccr:ccr,ccrs:ccrs};
+  }
+
+  function num(id){
+    var s=$(id).value.replace(/[０-９．]/g,function(ch){return ch==='．'?'.':String.fromCharCode(ch.charCodeAt(0)-0xFEE0)}).trim();
+    if(s==='')return null;
+    var v=Number(s); return isFinite(v)?v:NaN;
+  }
+  var f2=function(v){return v.toFixed(2)};
+  var outs=['o-egfr','o-egfri','o-ccr','o-ccrs','o-bsa','o-ibw'];
+
+  function update(){
+    var h=num('h'),w=num('w'),a=num('a'),c=num('c');
+    var female=document.querySelector('input[name=sex]:checked').value==='F';
+    var msgs=[], ok=true;
+    function bad(v,lo,hi){return v!==null&&(isNaN(v)||v<lo||v>hi)}
+    if(bad(h,50,250)){msgs.push('身長は50〜250 cmの範囲で入力してください。');ok=false}
+    if(bad(w,1,400)){msgs.push('体重は1〜400 kgの範囲で入力してください。');ok=false}
+    if(bad(a,1,120)){msgs.push('年齢は1〜120歳の範囲で入力してください。');ok=false}
+    if(bad(c,0.01,50)){msgs.push('S-Crは0.01〜50 mg/dLの範囲で入力してください。');ok=false}
+    if(ok&&a!==null&&a<18)msgs.push('この推算式は成人用です。18歳未満では適用できません。');
+    if(ok&&a!==null&&a>=140)msgs.push('年齢が140歳以上ではCG式の値が0以下になります。');
+    $('warn').textContent=msgs.join(' ');
+
+    // body-size dependent values
+    var haveBody=ok&&h!==null&&w!==null;
+    $('o-bsa').textContent=haveBody?f2(Math.pow(w,0.425)*Math.pow(h,0.725)*0.007184):'—';
+    $('o-ibw').textContent=ok&&h!==null?f2((female?45:50)+2.3*(h-152.4)/2.54):'—';
+
+    var full=ok&&h!==null&&w!==null&&a!==null&&c!==null;
+    if(!full){
+      ['o-egfr','o-egfri','o-ccr','o-ccrs'].forEach(function(id){$(id).textContent='—'});
+      cVal.textContent='—'; cCat.textContent=''; drawPie(-1);
+      [].forEach.call(legend.children,function(li){li.classList.remove('active')});
+      return;
+    }
+    var r=calc(h,w,a,c,female);
+    $('o-egfr').textContent=f2(r.std); $('o-egfri').textContent=f2(r.ind);
+    $('o-ccr').textContent=f2(r.ccr);  $('o-ccrs').textContent=f2(r.ccrs);
+    $('o-bsa').textContent=f2(r.bsa);  $('o-ibw').textContent=f2(r.ibw);
+    var i=catIndex(r.std);
+    cVal.textContent=r.std.toFixed(1); cCat.textContent=CATS[i].k;
+    drawPie(i);
+    [].forEach.call(legend.children,function(li,j){li.classList.toggle('active',j===i)});
+    pie.setAttribute('aria-label','GFR区分 '+CATS[i].k+'（'+CATS[i].desc+'）、標準化eGFR '+r.std.toFixed(1));
+  }
+
+  ['h','w','a','c'].forEach(function(id){$(id).addEventListener('input',update)});
+  document.querySelectorAll('input[name=sex]').forEach(function(r){r.addEventListener('change',function(){
+    document.querySelectorAll('#sexSeg label').forEach(function(l){l.classList.toggle('on',l.querySelector('input').checked)});
+    update();
+  })});
+  $('reset').addEventListener('click',function(){
+    ['h','w','a','c'].forEach(function(id){$(id).value=''});
+    var m=document.querySelector('input[name=sex][value=M]'); m.checked=true; m.dispatchEvent(new Event('change'));
+  });
+  // formulas: open on wide screens, folded on phones
+  try{ if(matchMedia('(min-width:821px)').matches) $('formula').open=true; }catch(e){}
+  update();
+})();
+</script>
+</body>
+</html>
